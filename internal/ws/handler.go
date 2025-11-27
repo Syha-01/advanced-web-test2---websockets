@@ -132,6 +132,12 @@ func HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		// Echo back text messages
 		if msgType == websocket.TextMessage {
 			_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+
+			// Part 1: Uppercase Echo
+			if strings.HasPrefix(string(payload), "UPPER:") {
+				payload = []byte(strings.ToUpper(strings.TrimPrefix(string(payload), "UPPER:")))
+			}
+
 			if err := conn.WriteMessage(websocket.TextMessage, payload); err != nil {
 				log.Printf("write error: %v", err)
 				break
