@@ -3,9 +3,11 @@ package ws
 // Filename: internal/ws/handler.go
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -17,6 +19,9 @@ const (
 	pongWait   = 30 * time.Second    // if we don't get a pong in 30s, time out
 	pingPeriod = (pongWait * 9) / 10 // send pings at ~90% of pongWait (e.g., 27s)
 )
+
+// Part 3: Message counter for broadcast
+var messageCounter uint64
 
 // Only allow pages served from this origin to connect
 var allowedOrigins = []string{
@@ -142,6 +147,9 @@ func HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		if msgType == websocket.TextMessage {
 			_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
 
+			// Part 3: Increment message counter atomically
+			count := atomic.AddUint64(&messageCounter, 1)
+
 			// Part 1: Uppercase Echo
 			if strings.HasPrefix(string(payload), "UPPER:") {
 				payload = []byte(strings.ToUpper(strings.TrimPrefix(string(payload), "UPPER:")))
@@ -152,7 +160,10 @@ func HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 				payload = []byte(reverseString(strings.TrimPrefix(string(payload), "REVERSE:")))
 			}
 
-			if err := conn.WriteMessage(websocket.TextMessage, payload); err != nil {
+			// Part 3: Format response with message counter
+			response := fmt.Sprintf("[Msg #%d] %s", count, string(payload))
+
+			if err := conn.WriteMessage(websocket.TextMessage, []byte(response)); err != nil {
 				log.Printf("write error: %v", err)
 				break
 			}
