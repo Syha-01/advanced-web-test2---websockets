@@ -36,6 +36,15 @@ func originAllowed(o string) bool {
 	return false
 }
 
+// reverseString reverses a string, to handle emojis and stuffs
+func reverseString(s string) string {
+	runes := []rune(s)
+	for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
+		runes[i], runes[j] = runes[j], runes[i]
+	}
+	return string(runes)
+}
+
 // The upgrader object is used when we need to upgrade from HTTP to RFC 6455
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
@@ -136,6 +145,11 @@ func HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 			// Part 1: Uppercase Echo
 			if strings.HasPrefix(string(payload), "UPPER:") {
 				payload = []byte(strings.ToUpper(strings.TrimPrefix(string(payload), "UPPER:")))
+			}
+
+			// Part 2: Reverse Echo
+			if strings.HasPrefix(string(payload), "REVERSE:") {
+				payload = []byte(reverseString(strings.TrimPrefix(string(payload), "REVERSE:")))
 			}
 
 			if err := conn.WriteMessage(websocket.TextMessage, payload); err != nil {
