@@ -3,6 +3,8 @@ package ws
 // Filename: internal/ws/handler.go
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -12,6 +14,19 @@ import (
 
 	"github.com/gorilla/websocket"
 )
+
+// Part 4: JSON Command Structures
+type CommandRequest struct {
+	Command string  `json:"command"`
+	A       float64 `json:"a"`
+	B       float64 `json:"b"`
+}
+
+type CommandResponse struct {
+	Result  float64 `json:"result"`
+	Command string  `json:"command"`
+	Error   string  `json:"error,omitempty"`
+}
 
 // Heartbeat and timeout settings
 const (
@@ -48,6 +63,36 @@ func reverseString(s string) string {
 		runes[i], runes[j] = runes[j], runes[i]
 	}
 	return string(runes)
+}
+
+// processCommand handles JSON commands for the calculator
+func processCommand(payload []byte) ([]byte, error) {
+	var req CommandRequest
+	if err := json.Unmarshal(payload, &req); err != nil {
+		return nil, err
+	}
+
+	var resp CommandResponse
+	resp.Command = req.Command
+
+	switch req.Command {
+	case "add":
+		resp.Result = req.A + req.B
+	case "subtract":
+		resp.Result = req.A - req.B
+	case "multiply":
+		resp.Result = req.A * req.B
+	case "divide":
+		if req.B == 0 {
+			resp.Error = "division by zero"
+		} else {
+			resp.Result = req.A / req.B
+		}
+	default:
+		resp.Error = "unknown command"
+	}
+
+	return json.Marshal(resp)
 }
 
 // The upgrader object is used when we need to upgrade from HTTP to RFC 6455
@@ -146,6 +191,29 @@ func HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		// Echo back text messages
 		if msgType == websocket.TextMessage {
 			_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+
+			// Part 4: JSON Command Processing
+			// Trim whitespace to ensure we detect JSON correctly
+			trimmed := bytes.TrimSpace(payload)
+			if len(trimmed) > 0 && trimmed[0] == '{' {
+				response, err := processCommand(trimmed)
+				if err != nil {
+					log.Printf("json processing error: %v", err)
+					// Optionally send error back to client, but for now just log it
+					// or send a generic error response if desired.
+					// Let's send the error as a JSON response if possible
+					errResp := CommandResponse{Error: err.Error()}
+					if jsonBytes, jsonErr := json.Marshal(errResp); jsonErr == nil {
+						_ = conn.WriteMessage(websocket.TextMessage, jsonBytes)
+					}
+					continue
+				}
+				if err := conn.WriteMessage(websocket.TextMessage, response); err != nil {
+					log.Printf("write error: %v", err)
+					break
+				}
+				continue
+			}
 
 			// Part 3: Increment message counter atomically
 			count := atomic.AddUint64(&messageCounter, 1)

@@ -30,7 +30,29 @@
   <button id="start">Start Sending (client ping)</button>
   <button id="stop">Stop Sending</button>
   <button id="upper">Send UPPER</button>
+
   <button id="reverse">Send REVERSE</button>
+  <div style="margin-top: 1rem; margin-bottom: 1rem; padding: 1rem; border: 1px solid #ccc;">
+    <h3>JSON Calculator</h3>
+    <label>
+      A: <input type="number" id="input-a" value="10" />
+    </label>
+    <label>
+      B: <input type="number" id="input-b" value="5" />
+    </label>
+    <label>
+      Command:
+      <select id="input-cmd">
+        <option value="add">Add</option>
+        <option value="subtract">Subtract</option>
+        <option value="multiply">Multiply</option>
+        <option value="divide">Divide</option>
+      </select>
+    </label>
+    <button id="send-json">Send Command</button>
+  </div>
+
+  <button id="clear">Clear Log</button>
   <pre id="log"></pre>
 
   <script>
@@ -46,7 +68,16 @@
     const start_btn = document.querySelector("#start");
     const stop_btn = document.querySelector("#stop");
     const upper_btn = document.querySelector("#upper");
+
     const reverse_btn = document.querySelector("#reverse");
+
+    // JSON Inputs
+    const input_a = document.querySelector("#input-a");
+    const input_b = document.querySelector("#input-b");
+    const input_cmd = document.querySelector("#input-cmd");
+    const send_json_btn = document.querySelector("#send-json");
+
+    const clear_btn = document.querySelector("#clear");
 
     // --- CONNECT ---------------------------------------------------
     connect_btn.addEventListener("click", () => {
@@ -131,6 +162,30 @@
       } else {
         log("Not connected.");
       }
+    });
+
+    // --- JSON COMMAND TESTS -----------------------------------------
+    send_json_btn.addEventListener("click", () => {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        const aVal = parseFloat(input_a.value);
+        const bVal = parseFloat(input_b.value);
+        const cmdVal = input_cmd.value;
+
+        const cmd = {
+          command: cmdVal,
+          a: aVal,
+          b: bVal
+        };
+        const msg = JSON.stringify(cmd);
+        socket.send(msg);
+        log("SEND JSON:", msg);
+      } else {
+        log("Not connected.");
+      }
+    });
+
+    clear_btn.addEventListener("click", () => {
+      logEl.textContent = "";
     });
   </script>
 </body>
